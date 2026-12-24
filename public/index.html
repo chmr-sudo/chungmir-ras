@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>청미르초 폰프리 RAS</title>
+<title>폰프리 RAS</title>
 <link rel="icon" type="image/svg+xml" href="mascot.svg">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -293,6 +293,17 @@ table.tb td:first-child,table.tb th:first-child{text-align:left}
 @keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(1.3) rotate(18deg);opacity:.7}}
 .topbanner{position:fixed;top:0;left:50%;transform:translateX(-50%) translateY(-120%);width:100%;max-width:460px;z-index:90;background:linear-gradient(135deg,#ffd45a,#ffb347);color:#5a3d00;font-family:var(--display);font-size:15px;text-align:center;padding:14px 16px;box-shadow:0 7px 18px rgba(170,120,20,.3);transition:transform .45s cubic-bezier(.2,1.25,.4,1);border-radius:0 0 20px 20px}
 .topbanner.show{transform:translateX(-50%) translateY(0)}
+/* ===== v2 추가 ===== */
+.lightbox{position:fixed;inset:0;background:rgba(10,20,30,.88);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:78vh;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.4);background:#fff}
+.lightbox .cap{color:#fff;margin-top:12px;font-size:14px;text-align:center;max-width:520px}
+.lightbox .x{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:0;background:#fff;font-size:18px;cursor:pointer}
+.lrow .react{display:flex;gap:5px}.lrow .react button{padding:5px 8px;font-size:12px}
+.minibtns{display:flex;gap:5px;flex-wrap:wrap}.minibtns .iconbtn{padding:6px 9px;font-size:12px}
+.badge-off{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:#ffe9e4;color:#b4432f;margin-left:4px}
+a.btn{display:block;text-align:center;text-decoration:none}
+:focus-visible{outline:3px solid #3aa7ef;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -308,31 +319,64 @@ table.tb td:first-child,table.tb th:first-child{text-align:left}
 <script>
 /* ============================ 서버 연결 ============================ */
 const API='/api';
-const CHALLENGE_START='2026-11-02';
+let CFG={schoolName:'청미르초등학교',schoolShort:'청미르',schoolEn:'CHEONGMIREU ELEMENTARY SCHOOL',challengeStart:'2026-11-02',challengeDays:28,period:'',schoolGoal:1200,emergencyPhone:'',familyCodeOn:false};
+let CHALLENGE_START=CFG.challengeStart, DAYS=CFG.challengeDays;
 function dateOfDay(n){const[y,m,d]=CHALLENGE_START.split('-').map(Number);const dt=new Date(Date.UTC(y,m-1,d));dt.setUTCDate(dt.getUTCDate()+(n-1));return dt.toISOString().slice(0,10);}
 function kstToday(){return new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);}
-const todayN=(()=>{const[y,m,d]=CHALLENGE_START.split('-').map(Number);const s=Date.UTC(y,m-1,d);const[ty,tm,td]=kstToday().split('-').map(Number);const t=Date.UTC(ty,tm-1,td);return Math.max(1,Math.min(28,Math.floor((t-s)/86400000)+1));})();
+let todayN=1;
+function calcToday(){const[y,m,d]=CHALLENGE_START.split('-').map(Number);const s=Date.UTC(y,m-1,d);const[ty,tm,td]=kstToday().split('-').map(Number);const t=Date.UTC(ty,tm-1,td);todayN=Math.max(1,Math.min(DAYS,Math.floor((t-s)/86400000)+1));}
+calcToday();
+function beforeStart(){const[y,m,d]=CHALLENGE_START.split('-').map(Number);const[ty,tm,td]=kstToday().split('-').map(Number);return Math.max(0,Math.round((Date.UTC(y,m-1,d)-Date.UTC(ty,tm-1,td))/86400000));}
+async function loadConfig(){try{const c=await api('/config');CFG=Object.assign(CFG,c);CHALLENGE_START=CFG.challengeStart;DAYS=CFG.challengeDays;if(CFG.period)DB.period=CFG.period;DB.school=CFG.schoolName;DB.schoolGoal=CFG.schoolGoal;calcToday();if(DB.myCal.length!==DAYS)DB.myCal=Array.from({length:DAYS},(_,i)=>({n:i+1,done:false}));document.title=CFG.schoolShort+' 폰프리 RAS';}catch(e){}}
+function schoolMark(){return `<div class="schoolmark"><img src="logo.png" alt="${esc(CFG.schoolName)} 교표"><div><b>${esc(CFG.schoolName)}</b><small>${esc(CFG.schoolEn||'')}</small></div></div>`;}
 function getToken(){return localStorage.getItem('mir_token')||'';}
 function setToken(t){t?localStorage.setItem('mir_token',t):localStorage.removeItem('mir_token');}
 function getAdminTok(){return localStorage.getItem('mir_admin')||'';}
 function setAdminTok(t){t?localStorage.setItem('mir_admin',t):localStorage.removeItem('mir_admin');}
+function getParentTok(){return localStorage.getItem('mir_parent')||'';}
+function setParentTok(t){t?localStorage.setItem('mir_parent',t):localStorage.removeItem('mir_parent');}
+function getKioskTok(){return localStorage.getItem('mir_kiosk')||'';}
+function setKioskTok(t){t?localStorage.setItem('mir_kiosk',t):localStorage.removeItem('mir_kiosk');}
+function viewerTok(){if(state.role==='teacher'&&getAdminTok())return getAdminTok();if(state.role==='parent')return getParentTok();if(state.role==='kiosk')return getKioskTok();return getToken()||getAdminTok()||getParentTok();}
 async function api(path,opts={}){
   const headers=Object.assign({'content-type':'application/json'},opts.headers||{});
   if(opts.auth)headers['authorization']='Bearer '+getToken();
   if(opts.admin)headers['authorization']='Bearer '+getAdminTok();
-  const res=await fetch(API+path,{method:opts.method||'GET',headers,body:opts.body?JSON.stringify(opts.body):undefined});
+  if(opts.parent)headers['authorization']='Bearer '+getParentTok();
+  if(opts.viewer)headers['authorization']='Bearer '+viewerTok();
+  if(opts.tok)headers['authorization']='Bearer '+opts.tok;
+  let res;
+  try{res=await fetch(API+path,{method:opts.method||'GET',headers,body:opts.body?JSON.stringify(opts.body):undefined});}
+  catch(e){throw new Error('인터넷 연결을 확인해 주세요');}
   let data={};try{data=await res.json();}catch(e){}
+  if(res.status===401){
+    if(opts.auth&&getToken()){setToken('');state.who='';setTimeout(render,0);}
+    if(opts.admin&&getAdminTok()){setAdminTok('');state.teacherAuthed=false;state.view='login';setTimeout(render,0);}
+    if(opts.parent&&getParentTok()){setParentTok('');setTimeout(render,0);}
+  }
   if(!res.ok)throw new Error(data.error||('오류 '+res.status));
   return data;
 }
 const AREA_EMOJI={r:'📖',a:'🎨',s:'⚽'};
-async function loadStats(){const s=await api('/stats');STATS.totalCerts=s.totalCerts;STATS.joinedStudents=s.joined;STATS.rasSplit=s.rasSplit||{r:0,a:0,s:0};STATS.claps=s.claps;STATS.hearts=s.hearts;DB.schoolGoal=s.schoolGoal||1200;if(s.trend)STATS.last14=s.trend.map(t=>({d:t.date.slice(5).replace('-','.'),v:t.count}));}
-async function loadMe(){const me=await api('/me',{method:'POST',auth:true});state.who=me.who||'';DB.myPower=me.power||{r:0,a:0,s:0};state.bonus=me.bonus||0;state.fitnessMin=me.fitnessMin||0;state.fitnessCount=me.fitnessCount||0;const done=new Set(me.days||[]);DB.myCal=Array.from({length:28},(_,i)=>({n:i+1,done:done.has(dateOfDay(i+1))}));}
+async function loadStats(){const s=await api('/stats');STATS.families=s.families||0;STATS.totalCerts=s.totalCerts;STATS.joinedStudents=s.joined;STATS.rasSplit=s.rasSplit||{r:0,a:0,s:0};STATS.claps=s.claps;STATS.hearts=s.hearts;DB.schoolGoal=s.schoolGoal||1200;if(s.trend)STATS.last14=s.trend.map(t=>({d:t.date.slice(5).replace('-','.'),v:t.count}));}
+async function loadMe(){const me=await api('/me',{method:'POST',auth:true});state.who=me.who||'';DB.myPower=me.power||{r:0,a:0,s:0};state.bonus=me.bonus||0;state.fitnessMin=me.fitnessMin||0;state.fitnessCount=me.fitnessCount||0;state.todayAreas=me.todayAreas||[];DB.logs={};for(const l of (me.logs||[]))DB.logs[l.date]=l;const done=new Set(me.days||[]);DB.myCal=Array.from({length:DAYS},(_,i)=>({n:i+1,done:done.has(dateOfDay(i+1))}));}
 async function loadBooks(){const b=await api('/books');DB.books=(b.books||[]).map(x=>({id:x.id,title:x.title,author:x.author||'',emoji:x.emoji||'📘'}));}
 async function loadFitnessAdmin(){const r=await api('/admin/fitness',{admin:true});DB._fitness=r.rows||[];}
-async function uploadPhoto(file){const res=await fetch(API+'/upload',{method:'POST',headers:{'content-type':file.type||'image/jpeg','authorization':'Bearer '+getToken()},body:file});let d={};try{d=await res.json();}catch(e){}if(!res.ok)throw new Error(d.error||'사진 업로드 실패');return d.key;}
-async function loadGallery(){const g=await api('/gallery');DB.posts=(g.items||[]).map(it=>({id:it.id,area:it.area,who:it.who,txt:it.note||'오늘의 실천',emoji:AREA_EMOJI[it.area]||'✨',photo:it.photo,claps:it.claps||0,hearts:it.hearts||0,cl:false,he:false}));}
-async function syncAll(){await loadStats();if(getToken())await loadMe();await loadGallery();}
+/* 사진은 올리기 전에 긴 변 1280px JPEG로 줄여요(용량 절약 + 사진 속 위치정보(EXIF) 제거) */
+async function shrinkImage(file){
+  try{
+    const url=URL.createObjectURL(file);
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url;});
+    const max=1280, sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.82));
+    return blob||file;
+  }catch(e){return file;}
+}
+async function uploadPhoto(file,tok){const small=await shrinkImage(file);const res=await fetch(API+'/upload',{method:'POST',headers:{'content-type':small.type||'image/jpeg','authorization':'Bearer '+(tok||getToken())},body:small});let d={};try{d=await res.json();}catch(e){}if(!res.ok)throw new Error(d.error||'사진 업로드 실패');return d.key;}
+async function loadGallery(){if(!viewerTok()){DB.posts=[];return;}const g=await api('/gallery',{viewer:true});DB.posts=(g.items||[]).map(it=>({id:it.id,area:it.area,who:it.who,date:it.date,txt:it.note||'오늘의 실천',emoji:AREA_EMOJI[it.area]||'✨',photo:it.photo,claps:it.claps||0,hearts:it.hearts||0,cl:!!it.cl,he:!!it.he}));}
+async function syncAll(){await loadConfig();await loadStats();if(getToken())await loadMe();await loadGallery();}
 async function loadContent(){const c=await api('/content');DB.notices=(c.notices||[]).map(n=>({id:n.id,date:n.date,title:n.title,body:n.body}));if(c.period)DB.period=c.period;return c;}
 async function loadAdmin(){let totals={};try{const c=await loadContent();totals=c.gradeTotals||{};}catch(e){}let students=[];try{const a=await api('/admin/students',{admin:true});students=a.students||[];}catch(e){}const joined={};for(const s of students)joined[s.grade]=(joined[s.grade]||0)+1;DB.grades=[1,2,3,4,5,6].map(g=>({g,total:totals[g]||totals[String(g)]||0,joined:joined[g]||0}));DB._students=students;}
 function afterNav(view){
@@ -343,10 +387,12 @@ function afterNav(view){
     else if(view==='home'||view==='stats'||view==='record'||view==='zone_s')loadStats().then(()=>getToken()?loadMe():null).then(render).catch(()=>{});
   } else if(state.role==='parent'){
     if(view==='home')loadContent().then(render).catch(()=>{});
-    else if(view==='cheer')loadGallery().then(render).catch(()=>{});
+    else if(view==='cheer')loadGallery().then(render).catch(e=>toast(e.message));
   } else if(state.role==='teacher'&&state.teacherAuthed){
     const jobs=[loadStats().catch(()=>{}),loadAdmin().catch(()=>{}),loadGallery().catch(()=>{})];
     if(view==='manage')jobs.push(loadBooks().catch(()=>{}),loadFitnessAdmin().catch(()=>{}));
+    if(view==='settings')jobs.push(loadAdminSettings().catch(()=>{}));
+    if(view==='moderate')jobs.push(loadAdminGallery().catch(()=>{}));
     Promise.all(jobs).then(render);
   }
 }
@@ -357,31 +403,14 @@ const DB = {
   period:"2026. 11. 2 ~ 11. 29",
   schoolGoal:1200,
   myPower:{r:0,a:0,s:0},
-  grades:[
-    {g:1, total:95, joined:41},
-    {g:2, total:92, joined:30},
-    {g:3, total:104, joined:71},
-    {g:4, total:99, joined:52},
-    {g:5, total:98, joined:40},
-    {g:6, total:90, joined:33},
-  ],
+  grades:[1,2,3,4,5,6].map(g=>({g,total:0,joined:0})),
+  logs:{},
   // 나의 28일 달력 (true=인증 완료)
-  myCal: Array.from({length:28},(_,i)=>({n:i+1, done:false})),
+  myCal: Array.from({length:DAYS},(_,i)=>({n:i+1, done:false})),
   posts:[],
   _students:[],
   _fitness:[],
-  books:[
-    {id:1, title:'마당을 나온 암탉', author:'황선미', emoji:'📗', reco:8, reviews:5},
-    {id:2, title:'who? 장영실', author:'오영석', emoji:'📘', reco:5, reviews:2},
-    {id:3, title:'푸른 사자 와니니', author:'이현', emoji:'📙', reco:6, reviews:4},
-    {id:4, title:'해리엇', author:'한윤섭', emoji:'📕', reco:3, reviews:1},
-  ],
-  artworks:[
-    {id:1, title:'폰 대신 책 한 권', emoji:'📚', votes:24},
-    {id:2, title:'우리 가족 저녁시간', emoji:'🍚', votes:31},
-    {id:3, title:'운동장에서 놀자', emoji:'🏃', votes:18},
-    {id:4, title:'스마트폰에게 안녕', emoji:'👋', votes:27},
-  ],
+  books:[],
   notices:[
     {id:1, date:'2026-11-03', title:'「폰 프리 스쿨」 운영 안내', body:'학생들이 학교생활 중 교육활동과 관련 없는 스마트폰 사용을 줄이고, 그 시간을 독서·예술·스포츠 활동으로 전환하는 「폰 프리 스쿨」을 운영합니다. 가정에서도 취침 전 사용 줄이기, 식사 시간 내려놓기, 가족 대화 시간 갖기 등 함께 실천해 주세요.'},
     {id:2, date:'2026-11-10', title:'가정 폰프리 실천 주간 안내', body:'11월 둘째 주는 가정 실천 주간입니다. 자녀의 RAS 인증에 응원 한마디를 남겨 주시면 아이들에게 큰 힘이 됩니다.'},
@@ -410,24 +439,13 @@ const DB = {
       'body':{name:'몸으로 말해요',e:'🎭',how:'한 친구가 몸짓으로 단어를 표현하면 다른 친구가 맞혀요.',safe:'넓은 공간에서 안전하게 움직여요.'},
     }
   },
-  // 공용 태블릿: 교실 명단(간단)
-  rosterNames:['김하준','이서윤','박도윤','최지우','정시우','강하린','윤예준','임서아']
 };
 
 /* 통계용 파생 수치 */
 const STATS = {
-  totalCerts: 874, joinedStudents: 267, practiceDays: 921, claps: 402, hearts: 351,
-  last14:[0,0,96,110,132,107,97,59,57,40,77,68,31,42].map((v,i)=>({d:(29+i)>31?`11.${String(i-2).padStart(2,'0')}`:`10.${29+i}`, v})),
-  rasSplit:{r:346,a:209,s:319},
-  byDow:[{l:'월',v:136},{l:'화',v:187},{l:'수',v:200},{l:'목',v:138},{l:'금',v:97},{l:'토',v:59},{l:'일',v:57}],
-  top:[
-    {nm:'3학년 김○○', c:10, d:8},{nm:'3학년 박○○', c:10, d:8},{nm:'4학년 이○○', c:9, d:8},
-    {nm:'3학년 정○○', c:9, d:7},{nm:'5학년 오○○', c:8, d:7},
-  ],
-  byGrade:[
-    {g:1,r:34,a:20,s:19},{g:2,r:32,a:12,s:10},{g:3,r:150,a:93,s:154},
-    {g:4,r:85,a:63,s:82},{g:5,r:38,a:15,s:50},{g:6,r:7,a:6,s:4},
-  ]
+  totalCerts: 0, joinedStudents: 0, claps: 0, hearts: 0, families: 0,
+  last14:[],
+  rasSplit:{r:0,a:0,s:0}
 };
 
 /* ============================ 상태 & 유틸 ============================ */
@@ -456,6 +474,11 @@ function toast(msg){
 }
 function overlay(html){el('overlay').innerHTML=html}
 function closeOverlay(){el('overlay').innerHTML=''}
+/* 확인 창(브라우저 기본 confirm 대신 화면 안 창) */
+function askConfirm(title,sub,okLabel,danger){return new Promise(res=>{window._askRes=v=>{closeOverlay();res(v)};
+  overlay(h`<div class="sheet-bg" onclick="if(event.target===this)_askRes(false)"><div class="sheet" role="dialog" aria-modal="true">
+    <h3>${esc(title)}</h3><p class="muted" style="margin:-4px 0 16px">${esc(sub||'')}</p>
+    <div class="row"><button class="btn ghost" onclick="_askRes(false)">취소</button><button class="btn ${danger?'a':'p'}" style="${danger?'background:#d9534f;color:#fff':''}" onclick="_askRes(true)">${esc(okLabel||'확인')}</button></div></div></div>`);});}
 function celebrate(title,sub,emoji){
   overlay(h`<div class="celebrate" onclick="closeOverlay()">
     <div><div class="big">${emoji||'🎉'}</div><h3>${title}</h3><p class="muted">${sub||'화면을 누르면 닫혀요'}</p></div></div>`);
@@ -470,7 +493,7 @@ function myDone(){return DB.myCal.filter(d=>d.done).length}
 const TABS={
   student:[['home','🏠','홈'],['zone','💪','힘키우기'],['gallery','🌟','자랑터'],['stats','☁️','모아보기'],['record','📅','기록']],
   parent:[['home','🏠','홈'],['family','🏡','가정실천'],['cheer','💬','응원']],
-  teacher:[['home','📈','현황'],['students','🧑‍🎓','학생'],['moderate','📝','게시글'],['content','📩','공지'],['manage','⚙️','관리']],
+  teacher:[['home','📈','현황'],['students','🧑‍🎓','학생'],['moderate','📝','게시글'],['content','📩','공지'],['manage','📚','관리'],['settings','⚙️','설정']],
 };
 
 /* ============================ 렌더 ============================ */
@@ -491,8 +514,8 @@ function render(){
   const showTabs = !teacherGate && !studentGate;
   el('root').innerHTML = h`
     <div class="topbar">
-      <div class="brand"><img class="mark" src="logo.png" alt="청미르초등학교 교표"><span>청미르 <span style="color:var(--r)">R</span><span style="color:var(--a)">A</span><span style="color:var(--s)">S</span><small>폰 OFF &amp; RAS ON</small></span></div>
-      ${state.role==='teacher'?`<button class="phoneoff" onclick="setRole('kiosk')" style="border:0;cursor:pointer">📟 공용태블릿</button>`:`<span class="phoneoff">📵 폰프리</span>`}
+      <div class="brand"><img class="mark" src="logo.png" alt="${esc(CFG.schoolName)} 교표"><span>${esc(CFG.schoolShort)} <span style="color:var(--r)">R</span><span style="color:var(--a)">A</span><span style="color:var(--s)">S</span><small>폰 OFF &amp; RAS ON</small></span></div>
+      ${state.role==='teacher'&&state.teacherAuthed?`<button class="phoneoff" onclick="startKiosk()" style="border:0;cursor:pointer">📟 공용태블릿</button>`:`<span class="phoneoff">📵 폰프리</span>`}
       <span class="rolechip">${roleLabel}</span>
     </div>
     ${body}
@@ -506,7 +529,7 @@ const VIEWS={};
 VIEWS['student:login']=()=>h`<div class="screen">
   <div class="card hero sky" style="color:var(--ink)">
     <span class="cloud c1"></span><span class="cloud c2"></span>
-    <img class="hero-mascot" src="mascot.svg" alt="청미르 마스코트">
+    <img class="hero-mascot" src="mascot.svg" alt="미르 마스코트">
     <h1 style="color:#1b6aa5">폰 프리 선언하고<br>미르랑 시작해요!</h1>
     <p style="color:#3a6b8a">학년·반·번호와 비밀번호로 들어와요.</p>
   </div>
@@ -517,16 +540,16 @@ VIEWS['student:login']=()=>h`<div class="screen">
       <div><div class="lab" style="font-size:12px;color:var(--sub);font-weight:700;text-align:center;margin-bottom:4px">번호</div><input id="dn" type="number" inputmode="numeric" min="1" value="1" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px;text-align:center;font-size:17px"></div>
     </div>
     <div class="field"><label>이름</label><input id="dname" placeholder="내 이름" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font-size:15px"></div>
-    <div class="field"><label>비밀번호 (숫자 4자리 이상)</label><input id="dpw" type="password" inputmode="numeric" placeholder="나만 아는 비밀번호" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font-size:15px"></div>
+    <div class="field"><label>비밀번호 (숫자 4~12자리)</label><input id="dpw" type="password" inputmode="numeric" placeholder="나만 아는 비밀번호" style="width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font-size:15px"></div>
     <button class="btn p" onclick="doDeclare()">🐉 폰 프리 선언하고 시작하기</button>
-    <div class="hint">처음이면 새로 선언돼요. 다음부터는 같은 정보로 들어올 수 있어요.</div>
+    <div class="hint">처음이면 새로 선언돼요. 다음부터는 같은 정보로 들어올 수 있어요. 비밀번호를 잊으면 선생님께 초기화를 부탁하세요.</div>
   </div>
 </div>`;
 async function doDeclare(){
   const grade=+el('dg').value, room=+el('dr').value, number=+el('dn').value;
   const name=(el('dname').value||'').trim(), password=(el('dpw').value||'');
   if(!name){toast('이름을 입력해 주세요');return;}
-  if(password.length<4){toast('비밀번호는 4자리 이상이에요');return;}
+  if(!/^\d{4,12}$/.test(password)){toast('비밀번호는 숫자 4~12자리예요');return;}
   try{ const r=await api('/declare',{method:'POST',body:{grade,room,number,name,password}}); setToken(r.token); state.who=r.who; }
   catch(e){ toast(e.message||'선언하지 못했어요'); return; }
   try{ await syncAll(); }catch(e){}
@@ -565,7 +588,7 @@ function growthCard(){
      <div style="font-size:9.5px;color:var(--sub);font-weight:${idx===g.i?800:500};margin-top:1px">${s.name}</div></div>`).join('<div style="align-self:center;color:#cfe7f5">›</div>');
   const bar = g.next
     ? `<div style="height:12px;background:#eef0ea;border-radius:999px;overflow:hidden"><div style="height:100%;width:${g.pct}%;background:linear-gradient(90deg,#9bd8f7,var(--sky));border-radius:999px;transition:width .6s"></div></div>
-       <div class="muted center" style="margin-top:7px">청미르 친구들이 함께 <b>${g.cur}</b>번 실천 · <b>${g.next.name}</b>까지 <b>${g.next.min-g.cur}</b>번! (${g.pct}%)</div>`
+       <div class="muted center" style="margin-top:7px">${esc(CFG.schoolShort)} 친구들이 함께 <b>${g.cur}</b>번 실천 · <b>${g.next.name}</b>까지 <b>${g.next.min-g.cur}</b>번! (${g.pct}%)</div>`
     : `<div class="muted center" style="margin-top:7px">미르가 다 자랐어요! 함께 ${g.cur}번 실천했어요 🎉</div>`;
   return `<div style="text-align:center;margin-bottom:10px">${vis}
       <div style="font-family:var(--display);font-size:17px;margin-top:2px">지금은 '${g.stage.name}' 단계예요</div></div>
@@ -609,8 +632,8 @@ VIEWS['student:home']=()=>{
   return h`<div class="screen">
     <div class="card hero sky" style="color:var(--ink)">
       <span class="cloud c1"></span><span class="cloud c2"></span>
-      <img class="hero-mascot" src="mascot.svg" alt="청미르 마스코트">
-      <span class="big" style="background:#fff;color:var(--sky)">${todayN}일차 · 폰 OFF ${MIR}</span>
+      <img class="hero-mascot" src="mascot.svg" alt="미르 마스코트">
+      <span class="big" style="background:#fff;color:var(--sky)">${beforeStart()>0?`시작까지 D-${beforeStart()}`:`${todayN}일차`} · 폰 OFF ${MIR}</span>
       <h1 style="color:#1b6aa5">미르랑 오늘도<br>세 가지 힘 키우기!</h1>
       <p style="color:#3a6b8a">책·그림·운동 중 하나를 골라 힘을 키워요.</p>
     </div>
@@ -631,7 +654,7 @@ VIEWS['student:home']=()=>{
     <h2 class="sec">${MIR} 함께 키우는 미르</h2>
     <div class="card">${growthCard()}</div>
 
-    <h2 class="sec">📅 미르랑 28일</h2>
+    <h2 class="sec">📅 미르랑 ${DAYS}일</h2>
     <div class="card">
       <div class="cal">${calMini}</div>
       <div class="muted center" style="margin-top:9px">매일 하나씩, 오늘의 칸을 예쁘게 채워 봐요 🌱</div>
@@ -639,10 +662,7 @@ VIEWS['student:home']=()=>{
       <button class="btn g" onclick="go('record')">전체 달력 보기 →</button>
     </div>
 
-    <div class="schoolmark">
-      <img src="logo.png" alt="청미르초등학교 교표">
-      <div><b>청미르초등학교</b><small>CHEONGMIREU ELEMENTARY SCHOOL</small></div>
-    </div>
+    ${schoolMark()}
   </div>`;
 };
 
@@ -835,7 +855,7 @@ VIEWS['student:gallery']=()=>{
   const items=DB.posts.filter(p=>f==='all'||p.area===f);
   const areaName={r:'생각',a:'감성',s:'몸'};
   const grid=items.map(p=>h`<div class="post">
-    <div class="ph" style="background:var(--${p.area}-soft);${p.photo?`background-image:url(${p.photo});background-size:cover;background-position:center`:''}">${p.photo?'':p.emoji}</div>
+    <div class="ph" ${p.photo?`onclick="openPhoto(${p.id})" role="button" aria-label="사진 크게 보기"`:''} style="background:var(--${p.area}-soft);${p.photo?`background-image:url('${esc(p.photo)}');background-size:cover;background-position:center;cursor:zoom-in`:''}">${p.photo?'':p.emoji}</div>
     <div class="meta"><span class="tag ${p.area}">${areaName[p.area]}</span>
       <div class="txt">${esc(p.txt)}</div><div class="who">${esc(p.who)}</div>
       <div class="react" style="margin-top:7px">
@@ -851,15 +871,15 @@ VIEWS['student:gallery']=()=>{
     ${items.length?`<div class="gal">${grid}</div>`:'<div class="emptyish"><span class="e">🌱</span>아직 인증이 없어요.<br>첫 번째 주인공이 되어 주세요!</div>'}
   </div>`;
 };
-async function clap(id){try{const r=await api('/react',{method:'POST',auth:true,body:{certId:id,kind:'clap'}});const p=DB.posts.find(x=>x.id===id);if(p){p.claps=r.count;p.cl=r.on;}render();}catch(e){toast(e.message||'로그인이 필요해요');}}
-async function heart(id){try{const r=await api('/react',{method:'POST',auth:true,body:{certId:id,kind:'heart'}});const p=DB.posts.find(x=>x.id===id);if(p){p.hearts=r.count;p.he=r.on;}render();}catch(e){toast(e.message||'로그인이 필요해요');}}
+async function clap(id){try{const r=await api('/react',{method:'POST',tok:state.role==='parent'?getParentTok():getToken(),body:{certId:id,kind:'clap'}});const p=DB.posts.find(x=>x.id===id);if(p){p.claps=r.count;p.cl=r.on;}render();}catch(e){toast(e.message||'로그인이 필요해요');}}
+async function heart(id){try{const r=await api('/react',{method:'POST',tok:state.role==='parent'?getParentTok():getToken(),body:{certId:id,kind:'heart'}});const p=DB.posts.find(x=>x.id===id);if(p){p.hearts=r.count;p.he=r.on;}render();}catch(e){toast(e.message||'로그인이 필요해요');}}
 
 /* ======= 학생: 모아보기 (공동·성장 중심) ======= */
 VIEWS['student:stats']=()=>{
   const s=STATS.rasSplit;
   return h`<div class="screen">
     <h2 class="sec" style="margin-top:4px">${MIR} 우리가 함께 키운 힘</h2>
-    <p class="muted" style="margin-top:-4px">${DB.period} 동안 청미르 친구들이 모은 세 가지 힘이에요.</p>
+    <p class="muted" style="margin-top:-4px">${DB.period} 동안 ${esc(CFG.schoolShort)} 친구들이 모은 세 가지 힘이에요.</p>
     <div class="powerorbs">
       <div class="orb r"><div class="e">📖</div><div class="v">${s.r}</div><div class="k">R · 생각의 힘</div></div>
       <div class="orb a"><div class="e">🎨</div><div class="v">${s.a}</div><div class="k">A · 감성의 힘</div></div>
@@ -917,11 +937,11 @@ function s_pct(v,t){return t?v/t*100:0}
 VIEWS['student:record']=()=>{
   const dow=['일','월','화','수','목','금','토'];
   const head=dow.map(d=>`<span>${d}</span>`).join('');
-  // 11/2(일) 시작 가정 → 첫 칸 일요일
-  const cells=DB.myCal.map(d=>`<div class="d ${d.done?'done':''} ${d.n>todayN?'future':''} ${d.n===todayN?'today':''}" onclick="${d.n<=todayN?`dayTap(${d.n})`:"toast('아직 오지 않은 날짜예요 🌙')"}"><span class="n">${d.n}</span></div>`).join('');
+  const lead=new Date(CHALLENGE_START+'T00:00:00Z').getUTCDay();
+  const cells=Array.from({length:lead},()=>'<div class="d future" style="visibility:hidden"></div>').join('')+DB.myCal.map(d=>`<div class="d ${d.done?'done':''} ${d.n>todayN?'future':''} ${d.n===todayN?'today':''}" onclick="${d.n<=todayN?`dayTap(${d.n})`:"toast('아직 오지 않은 날짜예요 🌙')"}"><span class="n">${d.n}</span></div>`).join('');
   const done=myDone();
   return h`<div class="screen">
-    <h2 class="sec">📅 폰프리 28일 실천 기록지</h2>
+    <h2 class="sec">📅 폰프리 ${DAYS}일 실천 기록지</h2>
     <div class="card tight" style="display:flex;gap:12px;align-items:center">
       <div style="flex:none;width:56px;height:56px;border-radius:16px;background:var(--sky-soft);display:grid;place-items:center;font-family:var(--display);color:#1b73b3;font-size:20px">${done}일</div>
       <div class="muted">지금까지 <b>${done}일</b> 실천했어요. 오늘 날짜를 눌러 기록해요. 지난 날짜도 수정할 수 있어요.</div>
@@ -935,23 +955,35 @@ VIEWS['student:record']=()=>{
 };
 function dayTap(n){
   const d=DB.myCal.find(x=>x.n===n);
+  const date=dateOfDay(n), lg=(DB.logs||{})[date]||{};
+  const opt=v=>`<option ${lg.goal===v?'selected':''}>${v}</option>`;
   overlay(h`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()">
     <div class="sheet"><button class="x" onclick="closeOverlay()">✕</button>
     <h3>📅 ${n}일차 기록</h3>
     <div class="field"><label>오늘의 목표 도달도</label>
-      <select id="recGoal"><option>잘 지켰어요 😄</option><option>부분 실천 🙂</option><option>다시 시작 💪</option></select></div>
-    <div class="field"><label>오늘 휴대폰 사용 시간 (선택)</label><input id="recTime" placeholder="예: 30분"></div>
-    <div class="field"><label>오늘의 한마디 (선택)</label><textarea id="recNote" placeholder="어려웠던 점이나 다시 시작한 마음도 좋아요"></textarea></div>
-    <button class="btn p" onclick="(function(){DB.myCal.find(x=>x.n===${n}).done=true;closeOverlay();celebrate('기록 저장!','${n}일차 실천을 기록했어요','✅');setTimeout(render,2200)})()">저장하기</button>
+      <select id="recGoal">${opt('잘 지켰어요 😄')}${opt('부분 실천 🙂')}${opt('다시 시작 💪')}</select></div>
+    <div class="field"><label>휴대폰 사용 시간 (분, 선택)</label><input id="recTime" type="number" inputmode="numeric" min="0" max="1440" placeholder="예: 30" value="${lg.minutes??''}"></div>
+    <div class="field"><label>오늘의 한마디 (선택)</label><textarea id="recNote" placeholder="어려웠던 점이나 다시 시작한 마음도 좋아요">${esc(lg.note||'')}</textarea></div>
+    <button class="btn p" id="recSave" onclick="saveDayLog(${n})">저장하기</button>
     </div></div>`);
 }
+async function saveDayLog(n){
+  const b=el('recSave'); if(b){b.disabled=true;b.textContent='저장 중…';}
+  try{ await api('/daylog',{method:'POST',auth:true,body:{date:dateOfDay(n),goal:el('recGoal').value,minutes:el('recTime').value,note:(el('recNote').value||'').trim()}}); }
+  catch(e){ toast(e.message||'저장하지 못했어요'); if(b){b.disabled=false;b.textContent='저장하기';} return; }
+  closeOverlay(); try{ await loadMe(); }catch(e){}
+  celebrate('기록 저장!',`${n}일차 실천을 기록했어요`,'✅'); setTimeout(render,2200);
+}
+/* ======= 사진 크게 보기 ======= */
+function openPhoto(id){ const p=(DB.posts||[]).concat(DB._adminPosts||[]).find(x=>x.id===id); if(!p||!p.photo)return;
+  overlay(`<div class="lightbox" onclick="closeOverlay()"><button class="x" aria-label="닫기" onclick="closeOverlay()">✕</button><img src="${esc(p.photo)}" alt="인증 사진"><div class="cap">${esc(p.txt||'')} · ${esc(p.who||'')}</div></div>`); }
 /* ======= 학부모 ======= */
 VIEWS['parent:home']=()=>{
   const nx=(DB.notices||[]).slice(0,3).map(n=>h`<div class="lrow" style="cursor:pointer" onclick="openNotice(${n.id})">
     <div style="flex:1"><div class="nm" style="font-size:14px">${esc(n.title)}</div><div class="sb">${esc(n.date)}</div></div><span class="chev">›</span></div>`).join('');
   return h`<div class="screen">
   <div class="card hero" style="background:linear-gradient(135deg,#27ae75,#5bd0a0 55%,#3aa7ef)">
-    <img class="hero-mascot" src="mascot.svg" alt="청미르 마스코트">
+    <img class="hero-mascot" src="mascot.svg" alt="미르 마스코트">
     <h1>학부모님,<br>함께해 주세요</h1>
     <p>가정에서의 작은 실천이 아이의 폰프리 습관을 만듭니다.</p>
   </div>
@@ -965,7 +997,7 @@ VIEWS['parent:home']=()=>{
   </div>
   <h2 class="sec">📩 가정통신문 · 소식</h2>
   <div class="card">${nx||'<div class="muted">아직 등록된 소식이 없어요.</div>'}</div>
-  <div class="callout">📵 등교 OFF → 교문 밖(ON) → 비상 연락(EMERGENCY). 긴급 시 학교 대표 전화로 연락하시면 담임 선생님에게 전달됩니다. (031-540-7200)</div>
+  <div class="callout">📵 등교 OFF → 교문 밖(ON) → 비상 연락(EMERGENCY). 긴급 시 학교 대표 전화로 연락하시면 담임 선생님에게 전달됩니다.${CFG.emergencyPhone?` (<a href="tel:${esc(CFG.emergencyPhone.replace(/[^0-9+]/g,''))}">${esc(CFG.emergencyPhone)}</a>)`:''}</div>
 </div>`;};
 function openNotice(id){const n=(DB.notices||[]).find(x=>x.id===id);if(!n)return;
   overlay(h`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()">
@@ -993,32 +1025,39 @@ VIEWS['parent:family']=()=>{
   </div>`;
 };
 function togglePledge(i){state.pledged[i]=!state.pledged[i];render()}
-function submitParentPledge(){
-  if(state.pledged.filter(Boolean).length===0){toast('약속을 하나 이상 골라 주세요');return;}
-  state.parentPledged=true;celebrate('가정 서약 완료!','함께해 주셔서 고맙습니다 💚','🏡');setTimeout(render,2200);
+async function submitParentPledge(){
+  const items=state.pledged.map((v,i)=>v?i:-1).filter(i=>i>=0);
+  if(!items.length){toast('약속을 하나 이상 골라 주세요');return;}
+  if(!getParentTok()){ overlay(`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()"><div class="sheet"><button class="x" onclick="closeOverlay()">✕</button>${familyGate('가정 서약 저장')}</div></div>`); return; }
+  try{ const r=await api('/pledge',{method:'POST',parent:true,body:{items}}); STATS.families=r.families||STATS.families; }
+  catch(e){ toast(e.message||'저장하지 못했어요'); return; }
+  state.parentPledged=true; localStorage.setItem('mir_pledge',JSON.stringify(items));
+  celebrate('가정 서약 완료!',`우리 학교 ${STATS.families}가정이 함께하고 있어요 💚`,'🏡');setTimeout(render,2200);
 }
 
-let cheerTarget='공개 인증';
+function familyGate(what){
+  return h`<div class="card">
+    <div style="font-weight:800;margin-bottom:6px">🔐 가정 코드를 입력해 주세요</div>
+    <p class="muted" style="margin:0 0 12px">${what}은 우리 학교 가족만 볼 수 있어요. 가정 코드는 담임 선생님이나 가정통신문으로 안내받을 수 있어요.</p>
+    <div class="field"><input id="famCode" placeholder="가정 코드" autocomplete="off"></div>
+    <button class="btn p" onclick="enterFamily()">확인</button></div>`;
+}
+async function enterFamily(){
+  const code=(el('famCode')?.value||'').trim(); if(!code){toast('가정 코드를 입력해 주세요');return;}
+  try{ const r=await api('/parent/enter',{method:'POST',body:{code}}); setParentTok(r.token); toast('확인됐어요. 고맙습니다!'); closeOverlay(); if(state.view==='family'){ submitParentPledge(); return; } await loadGallery(); render(); }
+  catch(e){ toast(e.message||'확인하지 못했어요'); }
+}
 VIEWS['parent:cheer']=()=>{
-  const recent=DB.posts.slice(0,4).map(p=>h`<div class="lrow"><div class="av">${p.emoji}</div>
+  const gate=!getParentTok();
+  const recent=DB.posts.slice(0,20).map(p=>h`<div class="lrow"><div class="av" ${p.photo?`onclick="openPhoto(${p.id})" style="cursor:zoom-in;background-image:url('${esc(p.photo)}');background-size:cover"`:''}>${p.photo?'':p.emoji}</div>
     <div style="flex:1"><div class="nm" style="font-size:13px">${esc(p.txt)}</div><div class="sb">${esc(p.who)}</div></div>
-    <button class="iconbtn" onclick="cheerPost(${p.id})">💬 응원</button></div>`).join('');
+    <div class="react"><button class="${p.cl?'on':''}" onclick="clap(${p.id})">👏 ${p.claps}</button><button class="${p.he?'on':''}" onclick="heart(${p.id})">❤️ ${p.hearts}</button></div></div>`).join('');
   return h`<div class="screen">
-    <h2 class="sec">💬 응원 한마디</h2>
-    <p class="muted" style="margin-top:-4px">아이들의 실천에 따뜻한 한마디를 남겨 주세요. 학년·반·번호·이름과 함께 표시돼요.</p>
-    <div class="card">
-      <div class="field"><label>응원 보낼 곳</label>
-        <input id="cheerTo" value="자녀 (3학년 ○반 ○번)" ></div>
-      <div class="field"><label>응원 메시지</label>
-        <textarea id="cheerMsg" placeholder="예: 매일 책 읽는 우리 딸, 정말 멋져요! 오늘도 화이팅 💪"></textarea></div>
-      <button class="btn a" onclick="sendCheer()">응원 보내기</button>
-    </div>
-    <h2 class="sec">🌟 최근 친구들 실천</h2>
-    <div class="card">${recent}</div>
+    <h2 class="sec">💬 아이들 응원하기</h2>
+    <p class="muted" style="margin-top:-4px">아이들의 실천에 👏 박수와 ❤️ 하트로 응원을 보내 주세요. 아이들 화면의 숫자에 바로 반영돼요.</p>
+    ${gate?familyGate('아이들의 실천 글'):`<div class="card">${recent||'<div class="emptyish"><span class="e">🌱</span>아직 올라온 실천이 없어요.</div>'}</div>`}
   </div>`;
 };
-function cheerPost(id){go('cheer');setTimeout(()=>{const t=el('cheerTo');if(t)t.value=DB.posts.find(p=>p.id===id).who},50)}
-function sendCheer(){const m=(el('cheerMsg')?.value||'').trim();if(!m){toast('응원 메시지를 적어 주세요');return;}celebrate('응원 전달!','따뜻한 한마디가 전해졌어요','💌');setTimeout(render,2200)}
 
 VIEWS['parent:news']=()=>{
   const list=DB.notices.map(n=>h`<div class="card">
@@ -1041,7 +1080,7 @@ VIEWS['parent:faq']=()=>{
     ${list}
     <h2 class="sec">📞 긴급 연락</h2>
     <div class="card"><p class="muted" style="margin:0">학교 대표 전화로 연락하시면 담임 선생님에게 전달됩니다. 보관 중에도 비상 상황은 즉시 해제됩니다.</p>
-      <div class="spacer"></div><button class="btn g" onclick="toast('실제 버전에서 학교 전화 연결')">📞 학교로 전화하기</button></div>
+      <div class="spacer"></div>${CFG.emergencyPhone?`<a class="btn g" href="tel:${esc(CFG.emergencyPhone.replace(/[^0-9+]/g,''))}">📞 학교로 전화하기</a>`:''}</div>
   </div>`;
 };
 /* ======= 교사: 로그인 ======= */
@@ -1049,19 +1088,19 @@ VIEWS['teacher:login']=()=>h`<div class="screen">
   <div class="card hero" style="background:linear-gradient(135deg,#6b5647,#8a7260)">
     <span class="deco">🧑‍🏫</span><h1>관리자 로그인</h1><p>담임·운영 선생님만 들어올 수 있어요.</p>
   </div>
-  <div class="schoolmark"><img src="logo.png" alt="청미르초등학교 교표"><div><b>청미르초등학교</b><small>CHEONGMIREU ELEMENTARY SCHOOL</small></div></div>
+  ${schoolMark()}
   <div class="card">
     <div class="field"><label>관리자 비밀번호</label>
-      <input id="tpw" type="password" placeholder="관리자 비밀번호" inputmode="numeric"></div>
+      <input id="tpw" type="password" placeholder="관리자 비밀번호" onkeydown="if(event.key==='Enter')teacherLogin()"></div>
     <button class="btn p" onclick="teacherLogin()">로그인</button>
     <div class="spacer"></div>
     <button class="btn ghost" onclick="adminSetup()">처음이신가요? 관리자 비밀번호 설정하기</button>
-    <div class="hint">* 맨 처음 한 번만 "설정하기"로 비밀번호를 정하고, 이후에는 로그인하세요.</div>
+    <div class="hint">* 맨 처음 한 번만 "설정하기"로 비밀번호(8자 이상)를 정하고, 이후에는 로그인하세요. 5번 틀리면 10분 동안 잠겨요.</div>
   </div>
 </div>`;
 async function adminSetup(){
   const pw=(el('tpw')?.value||'');
-  if(pw.length<4){ toast('4자리 이상으로 정해 주세요'); return; }
+  if(pw.length<8){ toast('8자 이상으로 정해 주세요'); return; }
   try{ await api('/admin/setup',{method:'POST',body:{password:pw}}); }
   catch(e){ toast(e.message||'이미 설정되었을 수 있어요'); return; }
   toast('관리자 비밀번호를 설정했어요'); teacherLogin();
@@ -1081,22 +1120,24 @@ VIEWS['teacher:home']=()=>{
   return h`<div class="screen">
     <div class="card hero sky" style="color:var(--ink)">
       <span class="cloud c1"></span><span class="cloud c2"></span>
-      <img class="hero-mascot" src="mascot.svg" alt="청미르 마스코트">
+      <img class="hero-mascot" src="mascot.svg" alt="미르 마스코트">
       <span class="big" style="background:#fff;color:var(--sky)">선생님 공간 🧑‍🏫</span>
       <h1 style="color:#1b6aa5;font-size:20px">오늘도 아이들의<br>세 가지 힘을 응원해요!</h1>
       <p style="color:#3a6b8a">${DB.school} · ${DB.period}</p>
     </div>
     <div class="tiles">
       <div class="tile accent"><div class="v">${STATS.totalCerts}</div><div class="k">누적 인증</div></div>
-      <div class="tile accent"><div class="v">${totalJoined}<span style="font-size:13px;color:var(--sub)">/${totalAll}</span></div><div class="k">선언 학생</div></div>
+      <div class="tile accent"><div class="v">${totalJoined}${totalAll?`<span style="font-size:13px;color:var(--sub)">/${totalAll}</span>`:''}</div><div class="k">선언 학생</div></div>
       <div class="tile"><div class="v">${STATS.claps+STATS.hearts}</div><div class="k">주고받은 응원</div></div>
-      <div class="tile"><div class="v">${Math.round(totalJoined/totalAll*100)}%</div><div class="k">전교 참여율</div></div>
+      <div class="tile"><div class="v">${totalAll?Math.round(totalJoined/totalAll*100)+'%':'-'}</div><div class="k">전교 참여율</div></div>
+      <div class="tile"><div class="v">${STATS.families}</div><div class="k">가정 서약</div></div>
+      <div class="tile"><div class="v">${(DB._students||[]).filter(x=>x.needsPw).length}</div><div class="k">비밀번호 다시 정할 학생</div></div>
     </div>
     <h2 class="sec">👨‍👩‍👧 학년별 참여</h2>
     <div class="card"><div class="track">${track}</div></div>
     <div class="row">
       <button class="btn p" onclick="go('content')">📩 공지 올리기</button>
-      <button class="btn g" onclick="setRole('kiosk')">📟 공용 태블릿 켜기</button>
+      <button class="btn g" onclick="startKiosk()">📟 이 기기를 공용 태블릿으로</button>
     </div>
     <div class="spacer"></div>
     <button class="btn ghost" onclick="go('stats')">📊 전체 통계 자세히 보기</button>
@@ -1107,12 +1148,16 @@ VIEWS['teacher:stats']=teacherStats;
 /* ======= 교사: 학생 관리 ======= */
 VIEWS['teacher:students']=()=>{
   const list=(DB._students||[]);
-  const rows=list.length?list.map(s=>h`<div class="lrow"><div class="av">🧒</div>
-    <div style="flex:1"><div class="nm">${esc(s.name)} <span class="sb">(${s.grade}-${s.room}-${s.number})</span></div><div class="sb">인증 ${s.certs}건</div></div></div>`).join('')
+  const q=(state.stuQ||'').trim();
+  const shown=q?list.filter(s=>(`${s.grade}-${s.room}-${s.number} ${s.name}`).includes(q)):list;
+  const rows=shown.length?shown.map(s=>h`<div class="lrow"><div class="av">🧒</div>
+    <div style="flex:1"><div class="nm">${esc(s.name)} <span class="sb">(${s.grade}-${s.room}-${s.number})</span>${s.needsPw?'<span class="badge-off">비밀번호 새로 정하기</span>':''}</div><div class="sb">인증 ${s.certs}건</div></div>
+    <div class="minibtns"><button class="iconbtn" onclick="resetStudent(${s.id},'${s.grade}-${s.room}-${s.number}')">비번 초기화</button><button class="iconbtn danger" onclick="deleteStudent(${s.id},'${s.grade}-${s.room}-${s.number}')">기록 삭제</button></div></div>`).join('')
     :'<div class="emptyish"><span class="e">🌱</span>아직 선언한 학생이 없어요.</div>';
   return h`<div class="screen">
     <h2 class="sec" style="margin-top:4px">🧑‍🎓 선언 학생 관리</h2>
-    <div class="callout">실명·반·번호는 관리자만 볼 수 있어요. 공개 화면에는 학년·반까지만 표시됩니다.</div>
+    <div class="callout">실명·반·번호는 관리자만 볼 수 있어요. 공개 화면에는 학년·반까지만 표시됩니다. 비밀번호를 초기화하면 학생이 다음에 들어올 때 새 비밀번호를 정해요.</div>
+    <div class="field"><input id="stuQ" placeholder="🔎 이름이나 3-1-5 처럼 찾기" value="${esc(state.stuQ||'')}" oninput="state.stuQ=this.value;clearTimeout(window._sq);window._sq=setTimeout(()=>{render();const i=el('stuQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)"></div>
     <div class="card">${rows}</div>
     <h2 class="sec">👨‍👩‍👧 학년별 전체 학생 수</h2>
     <div class="card">
@@ -1121,6 +1166,14 @@ VIEWS['teacher:students']=()=>{
     </div>
   </div>`;
 };
+async function resetStudent(id,label){
+  if(!(await askConfirm(`${label} 학생의 비밀번호를 초기화할까요?`,'학생이 다음에 들어올 때 새 비밀번호를 정해요.','초기화')))return;
+  try{ await api('/admin/student/reset',{method:'POST',admin:true,body:{id}}); toast('초기화했어요'); await loadAdmin(); render(); }catch(e){ toast(e.message||'실패'); }
+}
+async function deleteStudent(id,label){
+  if(!(await askConfirm(`${label} 학생의 기록을 모두 지울까요?`,'인증·사진·운동·기록지가 함께 지워지고 되돌릴 수 없어요.','지우기',true)))return;
+  try{ const r=await api('/admin/student/delete',{method:'POST',admin:true,body:{id}}); toast(`삭제했어요 (사진 ${r.photos||0}장 포함)`); await loadAdmin(); render(); }catch(e){ toast(e.message||'실패'); }
+}
 async function saveGrades(){
   const gradeTotals={};
   for(let g=1;g<=6;g++){ const v=+(el('gt'+g)?.value||0); gradeTotals[g]=v; }
@@ -1129,10 +1182,12 @@ async function saveGrades(){
 }
 
 /* ======= 교사: 게시글/신고 관리 ======= */
+async function loadAdminGallery(){const g=await api('/admin/gallery',{admin:true});DB._adminPosts=(g.items||[]).map(it=>({id:it.id,area:it.area,who:it.who,date:it.date,txt:it.note||'오늘의 실천',emoji:AREA_EMOJI[it.area]||'✨',photo:it.photo,hidden:it.hidden}));}
 VIEWS['teacher:moderate']=()=>{
-  const rows=DB.posts.length?DB.posts.map(p=>h`<div class="lrow"><div class="av" style="background:var(--${p.area}-soft)">${p.emoji}</div>
-    <div style="flex:1"><div class="nm" style="font-size:13px">${esc(p.txt)}</div><div class="sb">${esc(p.who)} · 👏${p.claps} ❤️${p.hearts}</div></div>
-    <button class="iconbtn danger" onclick="hidePost(${p.id})">숨김</button></div>`).join('')
+  const posts=DB._adminPosts||[];
+  const rows=posts.length?posts.map(p=>h`<div class="lrow" style="${p.hidden?'opacity:.55':''}"><div class="av" ${p.photo?`onclick="openPhoto(${p.id})" style="cursor:zoom-in;background-image:url('${esc(p.photo)}');background-size:cover"`:`style="background:var(--${p.area}-soft)"`}>${p.photo?'':p.emoji}</div>
+    <div style="flex:1"><div class="nm" style="font-size:13px">${esc(p.txt)}${p.hidden?'<span class="badge-off">숨김</span>':''}</div><div class="sb">${esc(p.who)} · ${esc(p.date||'')}</div></div>
+    ${p.hidden?`<button class="iconbtn" onclick="hidePost(${p.id},false)">다시 보이기</button>`:`<button class="iconbtn danger" onclick="hidePost(${p.id},true)">숨김</button>`}</div>`).join('')
     :'<div class="emptyish"><span class="e">🌱</span>아직 게시글이 없어요.</div>';
   return h`<div class="screen">
     <h2 class="sec" style="margin-top:4px">📝 게시글 관리</h2>
@@ -1140,9 +1195,9 @@ VIEWS['teacher:moderate']=()=>{
     <div class="card">${rows}</div>
   </div>`;
 };
-async function hidePost(id){
-  try{ await api('/admin/hide',{method:'POST',admin:true,body:{certId:id,hidden:true}});
-    await Promise.all([loadGallery().catch(()=>{}),loadStats().catch(()=>{})]); render(); toast('게시글을 숨겼어요');
+async function hidePost(id,hidden=true){
+  try{ await api('/admin/hide',{method:'POST',admin:true,body:{certId:id,hidden}});
+    await Promise.all([loadAdminGallery().catch(()=>{}),loadStats().catch(()=>{})]); render(); toast(hidden?'게시글을 숨겼어요':'다시 보이게 했어요');
   }catch(e){ toast(e.message||'처리 실패'); }
 }
 
@@ -1210,6 +1265,61 @@ VIEWS['teacher:manage']=()=>{
     <div class="card">${frows}</div>
   </div>`;
 };
+/* ======= 교사: 설정 ======= */
+async function loadAdminSettings(){DB._settings=await api('/admin/settings',{admin:true});}
+VIEWS['teacher:settings']=()=>{
+  const c=DB._settings||CFG;
+  const f=(id,label,val,ph,type='text',extra='')=>`<div class="field"><label>${label}</label><input id="${id}" type="${type}" value="${esc(val??'')}" placeholder="${esc(ph||'')}" ${extra}></div>`;
+  return h`<div class="screen">
+    <h2 class="sec" style="margin-top:4px">🏫 우리 학교 정보</h2>
+    <div class="card">
+      ${f('stName','학교 이름',c.schoolName,'예: 청미르초등학교')}
+      ${f('stShort','짧은 이름 (화면 위쪽)',c.schoolShort,'예: 청미르')}
+      ${f('stEn','영문 이름 (선택)',c.schoolEn,'예: CHEONGMIREU ELEMENTARY SCHOOL')}
+      ${f('stPhone','학교 대표 전화 (비상 연락)',c.emergencyPhone,'예: 031-000-0000','tel')}
+      <div class="hint">교표 그림(logo.png)은 앱 파일에서 바꿔요.</div>
+    </div>
+    <h2 class="sec">📅 폰프리 도전 기간</h2>
+    <div class="card">
+      ${f('stStart','시작일',c.challengeStart,'','date')}
+      ${f('stDays','기간 (일)',c.challengeDays,'28','number','min="7" max="60" inputmode="numeric"')}
+      <div class="hint">기간 표시: ${esc(c.period||'')} (시작일과 기간으로 자동 계산)</div>
+      ${f('stGoal','학교 목표 인증 수 (미르 성장 기준)',c.schoolGoal,'1200','number','inputmode="numeric"')}
+    </div>
+    <h2 class="sec">🔐 가정 코드</h2>
+    <div class="card">
+      ${f('stFam','가정 코드 (보호자가 자랑터·응원·서약에 들어올 때 입력)',c.familyCode,'예: 미르2027','text','autocomplete="off"')}
+      <div class="hint">가정통신문으로만 알려 주세요. 바꾸면 새 코드로 다시 들어와야 해요. 비우면 보호자 기능이 잠겨요.</div>
+    </div>
+    <button class="btn p" onclick="saveSettings()">설정 저장</button>
+    <h2 class="sec">📥 기록 내려받기</h2>
+    <div class="row"><button class="btn g" onclick="downloadAdmin('/admin/export','인증기록')">인증 기록 CSV</button><button class="btn g" onclick="downloadAdmin('/admin/export-daylog','실천기록지')">실천 기록지 CSV</button></div>
+    <h2 class="sec">🔑 교사 비밀번호 바꾸기</h2>
+    <div class="card">
+      ${f('pwCur','지금 비밀번호','', '','password')}
+      ${f('pwNew','새 비밀번호 (8자 이상)','', '','password')}
+      <button class="btn ghost" onclick="changeAdminPw()">비밀번호 바꾸기</button>
+    </div>
+    <div class="spacer"></div><button class="btn ghost" onclick="logout()">로그아웃</button>
+  </div>`;
+};
+async function saveSettings(){
+  const v=id=>(el(id)?.value||'').trim();
+  const body={schoolName:v('stName'),schoolShort:v('stShort'),schoolEn:v('stEn'),emergencyPhone:v('stPhone'),challengeStart:v('stStart'),challengeDays:+v('stDays'),schoolGoal:+v('stGoal'),familyCode:v('stFam')};
+  try{ await api('/admin/settings',{method:'POST',admin:true,body}); await loadConfig(); await loadAdminSettings(); render(); toast('설정을 저장했어요'); }
+  catch(e){ toast(e.message||'저장 실패'); }
+}
+async function changeAdminPw(){
+  const cur=el('pwCur')?.value||'', next=el('pwNew')?.value||'';
+  if(next.length<8){toast('새 비밀번호는 8자 이상이에요');return;}
+  try{ await api('/admin/password',{method:'POST',admin:true,body:{current:cur,next}}); toast('비밀번호를 바꿨어요'); el('pwCur').value='';el('pwNew').value=''; }
+  catch(e){ toast(e.message||'바꾸지 못했어요'); }
+}
+async function downloadAdmin(path,label){
+  try{ const res=await fetch(API+path,{headers:{authorization:'Bearer '+getAdminTok()}}); if(!res.ok)throw new Error('내려받지 못했어요');
+    const blob=await res.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${CFG.schoolShort}_${label}_${kstToday()}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){ toast(e.message); }
+}
 async function addBook(){
   const title=(el('bkTitle')?.value||'').trim(), author=(el('bkAuthor')?.value||'').trim();
   if(!title){toast('책 제목을 입력해 주세요');return;}
@@ -1227,7 +1337,7 @@ function downloadFitnessCSV(){
   const lines=[head.join(',')].concat(rows.map(r=>[r.grade,r.room,r.number,esc2(r.name),r.totalMin,r.sessions].join(',')));
   const csv='﻿'+lines.join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='청미르_체력기록.csv'; a.click();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=CFG.schoolShort+'_체력기록.csv'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
@@ -1303,17 +1413,17 @@ function viewKiosk(){
   let inner='';
   if(kiosk.step==='idle'){
     inner=h`<div style="margin:auto;text-align:center;padding:24px 20px">
-      <img class="mascot-badge" src="mascot.svg" alt="청미르 마스코트">
+      <img class="mascot-badge" src="mascot.svg" alt="미르 마스코트">
       <img src="logo.png" alt="교표" style="width:40px;height:40px;margin-bottom:6px">
-      <h1 style="font-family:var(--display);font-size:28px;margin:4px 0 6px">청미르 RAS</h1>
+      <h1 style="font-family:var(--display);font-size:28px;margin:4px 0 6px">${esc(CFG.schoolShort)} RAS</h1>
       <p class="muted">교실 공용 태블릿 · 한 명씩 돌아가며 인증해요</p>
       <div style="height:20px"></div>
-      <button class="btn p" style="font-size:18px;padding:18px" onclick="kioskStart()">👉 인증 시작하기</button>
+      ${getKioskTok()?`<button class="btn p" style="font-size:18px;padding:18px" onclick="kioskStart()">👉 인증 시작하기</button>`:`<div class="callout warn">이 기기는 아직 공용 태블릿으로 켜지지 않았어요. 선생님이 교사 화면에서 '공용 태블릿으로'를 눌러 주세요.</div><button class="btn ghost" onclick="setRole('teacher')">선생님 로그인으로</button>`}
     </div>`;
   } else if(kiosk.step==='who'){
     const stepper=(lab,key)=>`<div><div class="lab" style="font-size:14px;color:var(--sub);font-weight:700">${lab}</div><div class="stepper" style="margin-top:5px"><button onclick="kstep(-1,'${key}')">−</button><div class="val">${kiosk[key]}</div><button onclick="kstep(1,'${key}')">+</button></div></div>`;
     inner=h`<div style="margin:auto;padding:22px;width:100%;text-align:center">
-      <img class="mascot-badge" src="mascot.svg" alt="청미르" style="width:92px;margin-bottom:2px">
+      <img class="mascot-badge" src="mascot.svg" alt="미르" style="width:92px;margin-bottom:2px">
       <h1 style="font-family:var(--display);font-size:24px;margin:0 0 4px">몇 학년 몇 반이에요?</h1>
       <p class="muted" style="margin:0 0 18px">＋ / − 로 내 번호를 맞춰 주세요 🙂</p>
       <div class="stepgrid" style="max-width:350px;margin:0 auto">${stepper('학년','grade')}${stepper('반','room')}${stepper('번호','no')}</div>
@@ -1360,6 +1470,12 @@ function viewKiosk(){
     <div style="flex:1;display:flex;flex-direction:column;overflow-y:auto">${inner}</div>
   </div>`;
 }
+async function startKiosk(){
+  try{ const r=await api('/kiosk/start',{method:'POST',admin:true}); setKioskTok(r.token); }
+  catch(e){ toast(e.message||'공용 태블릿을 켜지 못했어요'); return; }
+  // 공용 기기에는 선생님 로그인을 남기지 않아요
+  setAdminTok(''); state.teacherAuthed=false; kiosk.step='idle'; setRole('kiosk'); toast('공용 태블릿으로 켰어요. 선생님 로그인은 정리했어요.');
+}
 function kioskStart(){ kbReset(); KB.target='name'; kiosk.step='who'; kiosk.name=''; kiosk.area=null; render(); }
 function kioskWhoNext(){
   kiosk.name = `${kiosk.grade}학년 ${kiosk.room}반 ${kiosk.no}번`;
@@ -1368,21 +1484,28 @@ function kioskWhoNext(){
 function kioskArea(a){ kiosk.area=a; kiosk.step='write'; KB.target='msg'; render(); }
 async function kioskSubmit(){
   const a=kiosk.area, note=kbVal('msg').trim();
-  kiosk.step='done'; render();
+  if(kiosk.busy)return; kiosk.busy=true;
   try{
-    const idr=await api('/kiosk-id',{method:'POST',body:{grade:+kiosk.grade,room:+kiosk.room,number:+kiosk.no}});
-    await fetch(API+'/certify',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+idr.token},body:JSON.stringify({area:a,note,source:'kiosk'})});
-    await loadStats(); const up=stageWentUp(); if(up>=0) celebrateStage(up); render();
-  }catch(e){ /* 공용 태블릿: 저장 실패해도 완료 화면은 유지 */ }
+    const idr=await api('/kiosk-id',{method:'POST',tok:getKioskTok(),body:{grade:+kiosk.grade,room:+kiosk.room,number:+kiosk.no}});
+    await api('/certify',{method:'POST',tok:idr.token,body:{area:a,note,source:'kiosk'}});
+  }catch(e){
+    kiosk.busy=false; toast(e.message||'저장하지 못했어요. 다시 눌러 주세요');
+    if(/켜 주셔야/.test(e.message||'')){ setKioskTok(''); kiosk.step='idle'; render(); }
+    return;
+  }
+  kiosk.busy=false; kiosk.step='done'; render();
+  try{ await loadStats(); const up=stageWentUp(); if(up>=0) celebrateStage(up); }catch(e){}
   setTimeout(()=>{ if(kiosk.step==='done'){ kiosk.step='idle'; render(); } },6000);
 }
 /* ==APPEND== */
 boot();
 async function boot(){
   state.teacherAuthed = !!getAdminTok();
+  try{ const pl=JSON.parse(localStorage.getItem('mir_pledge')||'[]'); if(pl.length&&getParentTok()){ state.parentPledged=true; pl.forEach(i=>state.pledged[i]=true); } }catch(e){}
+  if(getKioskTok() && !getToken() && !getAdminTok()) state.role='kiosk';
   try{
     if(getToken()) await syncAll();
-    else await loadStats();
+    else { await loadConfig(); await loadStats(); }
   }catch(e){}
   lastStageIdx=mirStage().i;
   render();
