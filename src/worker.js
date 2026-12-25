@@ -281,12 +281,11 @@ async function handleApi(req, env, url) {
     const power = { r: 0, a: 0, s: 0 };
     const days = new Set();
     for (const c of certs.results) { power[c.area] = (power[c.area] || 0) + 1; days.add(c.date); }
-    const b = await env.DB.prepare("SELECT COALESCE(SUM(points),0) AS p FROM bonus WHERE student_id=?").bind(id).first();
     const fit = await env.DB.prepare("SELECT COALESCE(SUM(minutes),0) AS m, COUNT(*) AS c FROM fitness WHERE student_id=?").bind(id).first();
     const today = await env.DB.prepare("SELECT area FROM certs WHERE student_id=? AND date=?").bind(id, kstDate()).all();
     const logs = await env.DB.prepare("SELECT date, goal, minutes, note FROM daylog WHERE student_id=?").bind(id).all();
     for (const l of logs.results) days.add(l.date);
-    return json({ who: maskWho(s), power, days: [...days], logs: logs.results, bonus: b.p || 0, fitnessMin: fit.m || 0, fitnessCount: fit.c || 0, todayAreas: today.results.map((r) => r.area) });
+    return json({ who: maskWho(s), power, days: [...days], logs: logs.results, fitnessMin: fit.m || 0, fitnessCount: fit.c || 0, todayAreas: today.results.map((r) => r.area) });
   }
 
   // ---- 사진 업로드 (R2) ----
@@ -336,21 +335,6 @@ async function handleApi(req, env, url) {
     await env.DB.prepare("INSERT INTO certs(student_id,area,date,note,photo_key,source,created_at) VALUES(?,?,?,?,?,?,?)")
       .bind(id, area, date, String(note || "").slice(0, 200), photoKey || null, source === "kiosk" ? "kiosk" : "self", nowISO()).run();
     return json({ ok: true, date });
-  }
-
-  // ---- 보너스(책마루 / 학교갤러리) — 장소마다 하루 한 번 ----
-  if (path === "/bonus" && method === "POST") {
-    const id = await authStudent(req, env);
-    if (!id) return bad("로그인이 필요해요", 401);
-    const place = String(body.place || "").slice(0, 40);
-    if (!place) return bad("장소를 골라 주세요");
-    if (body.photoKey && !String(body.photoKey).startsWith(`cert/${id}/`)) return bad("사진을 다시 올려 주세요");
-    const date = kstDate();
-    const dup = await env.DB.prepare("SELECT id FROM bonus WHERE student_id=? AND place=? AND date=?").bind(id, place, date).first();
-    if (dup) return bad("오늘 이 장소 보너스는 이미 받았어요", 409);
-    await env.DB.prepare("INSERT INTO bonus(student_id,place,points,date,photo_key) VALUES(?,?,2,?,?)").bind(id, place, date, body.photoKey || null).run();
-    const b = await env.DB.prepare("SELECT COALESCE(SUM(points),0) AS p FROM bonus WHERE student_id=?").bind(id).first();
-    return json({ ok: true, bonus: b.p });
   }
 
   // ---- 학교 통계(이름 없는 숫자만) ----

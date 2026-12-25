@@ -121,11 +121,10 @@ chungmir-server/
 |---|---|
 | POST `/api/declare` | 학생 선언(가입/로그인) → 토큰 |
 | POST `/api/kiosk-id` | 공용 태블릿 번호 인증 → 토큰 |
-| POST `/api/me` | 내 정보·달력·힘·보너스 |
+| POST `/api/me` | 내 정보·달력·힘 |
 | POST `/api/certify` | 오늘 인증 (area: r/a/s) |
 | POST `/api/upload` | 사진 업로드(R2) → key |
 | GET `/api/photo/:key` | 사진 보기 |
-| POST `/api/bonus` | 책마루·RAS갤러리 보너스 |
 | GET `/api/stats` | 학교 통계·성장 목표 |
 | GET `/api/gallery?area=` | 자랑터 목록 |
 | POST `/api/react` | 박수/하트 토글 |

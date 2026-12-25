@@ -359,7 +359,7 @@ async function api(path,opts={}){
 }
 const AREA_EMOJI={r:'📖',a:'🎨',s:'⚽'};
 async function loadStats(){const s=await api('/stats');STATS.families=s.families||0;STATS.totalCerts=s.totalCerts;STATS.joinedStudents=s.joined;STATS.rasSplit=s.rasSplit||{r:0,a:0,s:0};STATS.claps=s.claps;STATS.hearts=s.hearts;DB.schoolGoal=s.schoolGoal||1200;if(s.trend)STATS.last14=s.trend.map(t=>({d:t.date.slice(5).replace('-','.'),v:t.count}));}
-async function loadMe(){const me=await api('/me',{method:'POST',auth:true});state.who=me.who||'';DB.myPower=me.power||{r:0,a:0,s:0};state.bonus=me.bonus||0;state.fitnessMin=me.fitnessMin||0;state.fitnessCount=me.fitnessCount||0;state.todayAreas=me.todayAreas||[];DB.logs={};for(const l of (me.logs||[]))DB.logs[l.date]=l;const done=new Set(me.days||[]);DB.myCal=Array.from({length:DAYS},(_,i)=>({n:i+1,done:done.has(dateOfDay(i+1))}));}
+async function loadMe(){const me=await api('/me',{method:'POST',auth:true});state.who=me.who||'';DB.myPower=me.power||{r:0,a:0,s:0};state.fitnessMin=me.fitnessMin||0;state.fitnessCount=me.fitnessCount||0;state.todayAreas=me.todayAreas||[];DB.logs={};for(const l of (me.logs||[]))DB.logs[l.date]=l;const done=new Set(me.days||[]);DB.myCal=Array.from({length:DAYS},(_,i)=>({n:i+1,done:done.has(dateOfDay(i+1))}));}
 async function loadBooks(){const b=await api('/books');DB.books=(b.books||[]).map(x=>({id:x.id,title:x.title,author:x.author||'',emoji:x.emoji||'📘'}));}
 async function loadFitnessAdmin(){const r=await api('/admin/fitness',{admin:true});DB._fitness=r.rows||[];}
 /* 사진은 올리기 전에 긴 변 1280px JPEG로 줄여요(용량 절약 + 사진 속 위치정보(EXIF) 제거) */
@@ -456,7 +456,6 @@ const state = {
   galFilter:'all',
   pledged:[false,false,false,false,false],
   parentPledged:false,
-  bonus:0,
   fitnessMin:0,
   fitnessCount:0,
   who:'',
@@ -642,7 +641,6 @@ VIEWS['student:home']=()=>{
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:13px">
         <div style="font-weight:800;font-size:15px">${MIR} 나의 세 가지 힘</div>
         <div style="display:flex;gap:6px">
-          <span class="pill" style="background:#fff3d6;color:#a7791a">⭐ ${state.bonus} 보너스</span>
           <span class="pill" style="background:var(--r-soft);color:#1c7a50">🔥 ${done}일 실천</span>
         </div>
       </div>
@@ -669,7 +667,7 @@ VIEWS['student:home']=()=>{
 /* ======= 학생: 인증 시트 ======= */
 let certArea=null, certPhoto=null, certPhotoFile=null;
 function certPhotoPick(ev){ const f=ev.target.files&&ev.target.files[0]; if(!f)return; certPhotoFile=f; const r=new FileReader(); r.onload=()=>{certPhoto=r.result; const pv=el('certPhotoPrev'); if(pv)pv.innerHTML=`<img class="photo-thumb" style="margin-top:8px" src="${certPhoto}">`; const b=el('certPhotoBtn'); if(b)b.innerHTML='📷 사진 변경 <input type="file" accept="image/*" capture="environment" onchange="certPhotoPick(event)" style="display:none">';}; r.readAsDataURL(f); }
-function openCertify(){
+function openCertify(area){
   certArea=null; certPhoto=null; certPhotoFile=null;
   overlay(h`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()">
     <div class="sheet"><button class="x" onclick="closeOverlay()">✕</button>
@@ -689,6 +687,7 @@ function openCertify(){
         <div class="callout warn" style="margin-top:9px">⚠️ 얼굴·이름표·개인정보가 보이지 않게 찍어 주세요. 부적절한 사진은 선생님이 삭제할 수 있어요.</div></div>
       <button class="btn p" id="certSubmitBtn" onclick="submitCert()">인증 완료하기</button>
     </div></div>`);
+  if(area) pickArea(area);
 }
 function pickArea(a){certArea=a;document.querySelectorAll('#certSeg .opt').forEach(o=>o.classList.remove('on'));document.querySelector('#certSeg .opt.'+a).classList.add('on')}
 async function submitCert(){
@@ -718,7 +717,7 @@ VIEWS['student:zone']=()=>h`<div class="screen">
   <div class="zone r" onclick="go('zone_r')"><div class="ic">📖</div><div><div class="t">생각의 힘</div><div class="d">책을 읽고 생각을 나눠요 · 독서</div></div><span class="chev">›</span></div>
   <div class="zone a" onclick="go('zone_a')"><div class="ic">🎨</div><div><div class="t">감성의 힘</div><div class="d">그리고 만들고 표현해요 · 예술</div></div><span class="chev">›</span></div>
   <div class="zone s" onclick="go('zone_s')"><div class="ic">⚽</div><div><div class="t">몸의 힘</div><div class="d">몸을 움직이며 신나게 놀아요 · 스포츠</div></div><span class="chev">›</span></div>
-  <div class="callout" style="margin-top:4px">💡 <b>책마루</b>와 <b>RAS 학교갤러리</b>에서 인증하면 보너스 점수를 받아요!</div>
+  <div class="callout" style="margin-top:4px">💡 <b>책마루</b>와 <b>RAS 학교갤러리</b>에서도 힘을 키우고 인증해 봐요!</div>
 </div>`;
 
 VIEWS['student:zone_r']=()=>{
@@ -731,11 +730,11 @@ VIEWS['student:zone_r']=()=>{
     <div class="card tight" style="background:var(--r-soft);border-color:#bfe6cd">
       <div style="display:flex;align-items:center;gap:11px">
         <div style="font-size:30px">🏫</div>
-        <div style="flex:1"><div style="font-weight:800;color:#1c7a50">책마루에서 읽으면 +2점! 🌟</div>
-          <div class="muted">학교 안 <b>책마루</b>에서 책을 읽고 인증하면 보너스 점수를 받아요.</div></div>
+        <div style="flex:1"><div style="font-weight:800;color:#1c7a50">책마루에서 읽어요</div>
+          <div class="muted">학교 안 <b>책마루</b>에서 책을 읽고 인증해 봐요.</div></div>
       </div>
       <div class="spacer"></div>
-      <button class="btn r" onclick="openBonus('책마루')">📚 책마루에서 읽었어요 (사진 인증)</button>
+      <button class="btn r" onclick="openCertify('r')">📚 책마루에서 읽었어요 (사진 인증)</button>
     </div>
     <h2 class="sec">📚 추천 도서</h2>
     <div class="card">${list}</div>
@@ -750,44 +749,15 @@ VIEWS['student:zone_a']=()=>{
     <div class="card tight" style="background:var(--a-soft);border-color:#e0cff5">
       <div style="display:flex;align-items:center;gap:11px">
         <div style="font-size:30px">🖼️</div>
-        <div style="flex:1"><div style="font-weight:800;color:#6b3fa8">RAS 학교갤러리에서 활동하면 +2점! 🌟</div>
-          <div class="muted"><b>RAS 학교갤러리</b>(예술작품이 전시될 공간)에서 감상·활동을 인증하면 보너스 점수를 받아요.</div></div>
+        <div style="flex:1"><div style="font-weight:800;color:#6b3fa8">RAS 학교갤러리에서 활동해요</div>
+          <div class="muted"><b>RAS 학교갤러리</b>(예술작품이 전시될 공간)에서 감상·활동하고 인증해 봐요.</div></div>
       </div>
       <div class="spacer"></div>
-      <button class="btn a" onclick="openBonus('RAS 학교갤러리')">🎨 학교갤러리에서 활동했어요 (사진 인증)</button>
+      <button class="btn a" onclick="openCertify('a')">🎨 학교갤러리에서 활동했어요 (사진 인증)</button>
     </div>
     <div class="callout">🌟 내가 만든 작품은 자랑터에 인증해 친구들과 나눠요!</div>
   </div>`;
 };
-let bonusPlace=null, bonusPhotoFile=null;
-function bonusPhotoPick(ev){ const f=ev.target.files&&ev.target.files[0]; if(!f)return; bonusPhotoFile=f; const r=new FileReader(); r.onload=()=>{const pv=el('bonusPhotoPrev'); if(pv)pv.innerHTML=`<img class="photo-thumb" style="margin-top:8px" src="${r.result}">`; const b=el('bonusPhotoBtn'); if(b)b.innerHTML='📷 사진 변경 <input type="file" accept="image/*" capture="environment" onchange="bonusPhotoPick(event)" style="display:none">';}; r.readAsDataURL(f); }
-function openBonus(place){
-  bonusPlace=place; bonusPhotoFile=null;
-  const col=place==='책마루'?'r':'a';
-  overlay(h`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()">
-    <div class="sheet"><button class="x" onclick="closeOverlay()">✕</button>
-      <h3>🌟 ${place} 인증</h3>
-      <p class="muted" style="margin:-4px 0 14px">${place}에서 활동한 모습을 남기면 <b>+2 보너스 점수</b>를 받아요.</p>
-      <div class="field"><label>오늘의 한마디 (선택)</label>
-        <textarea id="bonusTxt" placeholder="예: ${place}에서 재미있게 활동했어요"></textarea></div>
-      <div class="field"><label>사진 인증 (선택)</label>
-        <label class="btn ghost" style="cursor:pointer" id="bonusPhotoBtn">📷 사진 찍기·올리기
-          <input type="file" accept="image/*" capture="environment" onchange="bonusPhotoPick(event)" style="display:none"></label>
-        <div id="bonusPhotoPrev"></div>
-        <div class="callout warn" style="margin-top:9px">⚠️ 얼굴·이름표·개인정보가 보이지 않게 찍어 주세요. 부적절한 사진은 선생님이 삭제할 수 있어요.</div></div>
-      <button class="btn ${col}" id="bonusSubmitBtn" onclick="submitBonus()">+2 보너스 받기</button>
-    </div></div>`);
-}
-async function submitBonus(){
-  const note=(el('bonusTxt')?.value||'').trim();
-  const btn=el('bonusSubmitBtn'); if(btn){btn.disabled=true;btn.textContent='저장 중…';}
-  let photoKey=null;
-  try{
-    if(bonusPhotoFile){ try{ photoKey=await uploadPhoto(bonusPhotoFile); }catch(e){ toast(e.message||'사진 업로드 실패'); if(btn){btn.disabled=false;btn.textContent='+2 보너스 받기';} return; } }
-    const r=await api('/bonus',{method:'POST',auth:true,body:{place:bonusPlace,note,photoKey}}); state.bonus=r.bonus;
-  }catch(e){ toast(e.message||'저장 실패'); if(btn){btn.disabled=false;btn.textContent='+2 보너스 받기';} return; }
-  closeOverlay(); celebrate('+2 보너스 점수! 🌟', bonusPlace+'에서 실천했어요'); setTimeout(render,2200);
-}
 
 /* 스포츠존 3단계 위저드 */
 const sp={step:0,people:null,place:null,kind:null};
