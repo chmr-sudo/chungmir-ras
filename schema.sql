@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS reactions (
   UNIQUE(cert_id, kind, actor_id)
 );
 
--- 공간 보너스(책마루 / RAS 학교갤러리)
+-- 예전 보너스 기록(더는 쓰지 않음, 기록 보관용)
 CREATE TABLE IF NOT EXISTS bonus (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   student_id INTEGER NOT NULL,

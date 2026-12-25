@@ -667,7 +667,7 @@ VIEWS['student:home']=()=>{
 /* ======= 학생: 인증 시트 ======= */
 let certArea=null, certPhoto=null, certPhotoFile=null;
 function certPhotoPick(ev){ const f=ev.target.files&&ev.target.files[0]; if(!f)return; certPhotoFile=f; const r=new FileReader(); r.onload=()=>{certPhoto=r.result; const pv=el('certPhotoPrev'); if(pv)pv.innerHTML=`<img class="photo-thumb" style="margin-top:8px" src="${certPhoto}">`; const b=el('certPhotoBtn'); if(b)b.innerHTML='📷 사진 변경 <input type="file" accept="image/*" capture="environment" onchange="certPhotoPick(event)" style="display:none">';}; r.readAsDataURL(f); }
-function openCertify(area){
+function openCertify(){
   certArea=null; certPhoto=null; certPhotoFile=null;
   overlay(h`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()">
     <div class="sheet"><button class="x" onclick="closeOverlay()">✕</button>
@@ -687,7 +687,6 @@ function openCertify(area){
         <div class="callout warn" style="margin-top:9px">⚠️ 얼굴·이름표·개인정보가 보이지 않게 찍어 주세요. 부적절한 사진은 선생님이 삭제할 수 있어요.</div></div>
       <button class="btn p" id="certSubmitBtn" onclick="submitCert()">인증 완료하기</button>
     </div></div>`);
-  if(area) pickArea(area);
 }
 function pickArea(a){certArea=a;document.querySelectorAll('#certSeg .opt').forEach(o=>o.classList.remove('on'));document.querySelector('#certSeg .opt.'+a).classList.add('on')}
 async function submitCert(){
@@ -717,7 +716,6 @@ VIEWS['student:zone']=()=>h`<div class="screen">
   <div class="zone r" onclick="go('zone_r')"><div class="ic">📖</div><div><div class="t">생각의 힘</div><div class="d">책을 읽고 생각을 나눠요 · 독서</div></div><span class="chev">›</span></div>
   <div class="zone a" onclick="go('zone_a')"><div class="ic">🎨</div><div><div class="t">감성의 힘</div><div class="d">그리고 만들고 표현해요 · 예술</div></div><span class="chev">›</span></div>
   <div class="zone s" onclick="go('zone_s')"><div class="ic">⚽</div><div><div class="t">몸의 힘</div><div class="d">몸을 움직이며 신나게 놀아요 · 스포츠</div></div><span class="chev">›</span></div>
-  <div class="callout" style="margin-top:4px">💡 <b>책마루</b>와 <b>RAS 학교갤러리</b>에서도 힘을 키우고 인증해 봐요!</div>
 </div>`;
 
 VIEWS['student:zone_r']=()=>{
@@ -727,15 +725,6 @@ VIEWS['student:zone_r']=()=>{
     <button class="btn g sm" onclick="go('zone')">← 힘키우기</button>
     <h2 class="sec">📖 생각의 힘 · 독서</h2>
     <p class="muted" style="margin-top:-4px">책을 읽고 '오늘의 힘 키우기'에서 독서로 인증해 봐요.</p>
-    <div class="card tight" style="background:var(--r-soft);border-color:#bfe6cd">
-      <div style="display:flex;align-items:center;gap:11px">
-        <div style="font-size:30px">🏫</div>
-        <div style="flex:1"><div style="font-weight:800;color:#1c7a50">책마루에서 읽어요</div>
-          <div class="muted">학교 안 <b>책마루</b>에서 책을 읽고 인증해 봐요.</div></div>
-      </div>
-      <div class="spacer"></div>
-      <button class="btn r" onclick="openCertify('r')">📚 책마루에서 읽었어요 (사진 인증)</button>
-    </div>
     <h2 class="sec">📚 추천 도서</h2>
     <div class="card">${list}</div>
   </div>`;
@@ -746,15 +735,6 @@ VIEWS['student:zone_a']=()=>{
     <button class="btn g sm" onclick="go('zone')">← 힘키우기</button>
     <h2 class="sec">🎨 감성의 힘 · 예술</h2>
     <p class="muted" style="margin-top:-4px">그리고 만들고 표현한 뒤, '오늘의 힘 키우기'에서 예술로 인증해 봐요.</p>
-    <div class="card tight" style="background:var(--a-soft);border-color:#e0cff5">
-      <div style="display:flex;align-items:center;gap:11px">
-        <div style="font-size:30px">🖼️</div>
-        <div style="flex:1"><div style="font-weight:800;color:#6b3fa8">RAS 학교갤러리에서 활동해요</div>
-          <div class="muted"><b>RAS 학교갤러리</b>(예술작품이 전시될 공간)에서 감상·활동하고 인증해 봐요.</div></div>
-      </div>
-      <div class="spacer"></div>
-      <button class="btn a" onclick="openCertify('a')">🎨 학교갤러리에서 활동했어요 (사진 인증)</button>
-    </div>
     <div class="callout">🌟 내가 만든 작품은 자랑터에 인증해 친구들과 나눠요!</div>
   </div>`;
 };
