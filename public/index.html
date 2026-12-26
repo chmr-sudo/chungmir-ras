@@ -186,9 +186,9 @@ table.tb td:first-child,table.tb th:first-child{text-align:left}
 .seg3 .opt.s.on{border-color:var(--s);background:var(--s-soft)}
 /* modal / sheet */
 .sheet-bg{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:460px;background:rgba(40,30,20,.5);z-index:40;display:flex;align-items:flex-end;animation:fade .2s}
-.sheet{background:#fffdf9;width:100%;border-radius:24px 24px 0 0;padding:18px 18px 24px;max-height:90%;overflow-y:auto;animation:up .25s}
+.sheet{position:relative;background:#fffdf9;width:100%;border-radius:24px 24px 0 0;padding:18px 18px 24px;max-height:90%;overflow-y:auto;animation:up .25s}
 .sheet h3{font-family:var(--display);font-size:19px;margin:2px 0 12px;display:flex;align-items:center;gap:7px}
-.sheet .x{position:absolute;top:-46px;right:4px;background:#fff;border:0;width:36px;height:36px;border-radius:50%;font-size:17px;cursor:pointer}
+.sheet .x{position:absolute;top:12px;right:12px;background:#f3ece2;border:0;width:36px;height:36px;border-radius:50%;font-size:17px;cursor:pointer}
 @keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 /* toast */
@@ -383,7 +383,8 @@ function afterNav(view){
   if(state.role==='student'&&!getToken())return;
   if(state.role==='student'){
     if(view==='gallery')loadGallery().then(render).catch(()=>{});
-    else if(view==='zone_r')loadBooks().then(render).catch(()=>{});
+    else if(view==='zone_r')Promise.all([loadBooks().catch(()=>{}),loadMe().catch(()=>{})]).then(render);
+    else if(view==='zone_a')loadMe().then(render).catch(()=>{});
     else if(view==='home'||view==='stats'||view==='record'||view==='zone_s')loadStats().then(()=>getToken()?loadMe():null).then(render).catch(()=>{});
   } else if(state.role==='parent'){
     if(view==='home')loadContent().then(render).catch(()=>{});
@@ -490,7 +491,7 @@ function myDone(){return DB.myCal.filter(d=>d.done).length}
 
 /* ============================ 역할별 탭 ============================ */
 const TABS={
-  student:[['home','🏠','홈'],['zone','💪','힘키우기'],['gallery','🌟','자랑터'],['stats','☁️','모아보기'],['record','📅','기록']],
+  student:[['home','🏠','홈'],['zone','🔎','활동 찾기'],['gallery','🌟','자랑터'],['stats','☁️','모아보기'],['record','📅','기록']],
   parent:[['home','🏠','홈'],['family','🏡','가정실천'],['cheer','💬','응원']],
   teacher:[['home','📈','현황'],['students','🧑‍🎓','학생'],['moderate','📝','게시글'],['content','📩','공지'],['manage','📚','관리'],['settings','⚙️','설정']],
 };
@@ -667,7 +668,8 @@ VIEWS['student:home']=()=>{
 /* ======= 학생: 인증 시트 ======= */
 let certArea=null, certPhoto=null, certPhotoFile=null;
 function certPhotoPick(ev){ const f=ev.target.files&&ev.target.files[0]; if(!f)return; certPhotoFile=f; const r=new FileReader(); r.onload=()=>{certPhoto=r.result; const pv=el('certPhotoPrev'); if(pv)pv.innerHTML=`<img class="photo-thumb" style="margin-top:8px" src="${certPhoto}">`; const b=el('certPhotoBtn'); if(b)b.innerHTML='📷 사진 변경 <input type="file" accept="image/*" capture="environment" onchange="certPhotoPick(event)" style="display:none">';}; r.readAsDataURL(f); }
-function openCertify(){
+/* area·note를 주면 힘과 한마디를 미리 채워서 열어요(활동 찾기에서 사용) */
+function openCertify(area,note){
   certArea=null; certPhoto=null; certPhotoFile=null;
   overlay(h`<div class="sheet-bg" onclick="if(event.target===this)closeOverlay()">
     <div class="sheet"><button class="x" onclick="closeOverlay()">✕</button>
@@ -679,7 +681,7 @@ function openCertify(){
         <div class="opt s" onclick="pickArea('s')"><span class="e">⚽</span>몸의 힘<br><span style="font-size:11px;color:var(--sub)">스포츠</span></div>
       </div>
       <div class="field" style="margin-top:14px"><label>오늘의 한마디</label>
-        <textarea id="certTxt" placeholder="예: 『해리엇』을 읽고 거북이가 궁금해졌어요"></textarea></div>
+        <textarea id="certTxt" placeholder="예: 『해리엇』을 읽고 거북이가 궁금해졌어요">${esc(note||'')}</textarea></div>
       <div class="field"><label>사진 인증 (선택)</label>
         <label class="btn ghost" style="cursor:pointer" id="certPhotoBtn">📷 사진 찍기·올리기
           <input type="file" accept="image/*" capture="environment" onchange="certPhotoPick(event)" style="display:none"></label>
@@ -687,6 +689,13 @@ function openCertify(){
         <div class="callout warn" style="margin-top:9px">⚠️ 얼굴·이름표·개인정보가 보이지 않게 찍어 주세요. 부적절한 사진은 선생님이 삭제할 수 있어요.</div></div>
       <button class="btn p" id="certSubmitBtn" onclick="submitCert()">인증 완료하기</button>
     </div></div>`);
+  if(area)pickArea(area);
+}
+function certDone(area){return (state.todayAreas||[]).includes(area);}
+/* 활동 찾기의 인증 버튼: 오늘 이미 인증한 힘이면 버튼 대신 완료 안내 */
+function certBtn(area,call){
+  const nm={r:'생각의 힘',a:'감성의 힘',s:'몸의 힘'}[area];
+  return certDone(area)?`<div class="callout center">✅ 오늘 ${nm}은 인증했어요!</div>`:`<button class="btn ${area}" onclick="${call}">✨ 다 했어요! 인증하기</button>`;
 }
 function pickArea(a){certArea=a;document.querySelectorAll('#certSeg .opt').forEach(o=>o.classList.remove('on'));document.querySelector('#certSeg .opt.'+a).classList.add('on')}
 async function submitCert(){
@@ -706,12 +715,12 @@ async function submitCert(){
   if(up>=0){ celebrateStage(up); } else { celebrate(`${pn}의 힘 +1! 🐉`,'미르가 조금 더 자랐어요','✨'); }
   render();
 }
-/* ======= 학생: 라스존 ======= */
+/* ======= 학생: 활동 찾기 ======= */
 VIEWS['student:zone']=()=>h`<div class="screen">
   <div class="card hero sky" style="color:var(--ink)">
     <span class="cloud c1"></span><span class="cloud c2"></span>
-    <h1 style="color:#1b6aa5">세 가지 힘 키우기</h1>
-    <p style="color:#3a6b8a">휴대폰은 잠시 내려놓고,<br>오늘은 어떤 힘을 키워 볼까요?</p>
+    <h1 style="color:#1b6aa5">오늘은 뭐 하지?</h1>
+    <p style="color:#3a6b8a">하고 싶은 활동을 찾아보고,<br>다 했으면 그 자리에서 인증해요.</p>
   </div>
   <div class="zone r" onclick="go('zone_r')"><div class="ic">📖</div><div><div class="t">생각의 힘</div><div class="d">책을 읽고 생각을 나눠요 · 독서</div></div><span class="chev">›</span></div>
   <div class="zone a" onclick="go('zone_a')"><div class="ic">🎨</div><div><div class="t">감성의 힘</div><div class="d">그리고 만들고 표현해요 · 예술</div></div><span class="chev">›</span></div>
@@ -720,22 +729,40 @@ VIEWS['student:zone']=()=>h`<div class="screen">
 
 VIEWS['student:zone_r']=()=>{
   const list=DB.books.map(b=>h`<div class="lrow"><div class="av">${b.emoji}</div>
-    <div style="flex:1"><div class="nm">${esc(b.title)}</div><div class="sb">${esc(b.author)}</div></div></div>`).join('');
+    <div style="flex:1"><div class="nm">${esc(b.title)}</div><div class="sb">${esc(b.author)}</div></div>
+    ${certDone('r')?'':`<button class="btn r sm" style="flex:none" onclick="certBook(${b.id})">읽었어요</button>`}</div>`).join('');
   return h`<div class="screen">
-    <button class="btn g sm" onclick="go('zone')">← 힘키우기</button>
+    <button class="btn g sm" onclick="go('zone')">← 활동 찾기</button>
     <h2 class="sec">📖 생각의 힘 · 독서</h2>
-    <p class="muted" style="margin-top:-4px">책을 읽고 '오늘의 힘 키우기'에서 독서로 인증해 봐요.</p>
+    <p class="muted" style="margin-top:-4px">책을 읽고 바로 인증해 봐요. 추천 도서가 아니어도 좋아요.</p>
+    ${certBtn('r',"openCertify('r')")}
     <h2 class="sec">📚 추천 도서</h2>
-    <div class="card">${list}</div>
+    <div class="card">${list||'<p class="muted center" style="margin:0">아직 추천 도서가 없어요.</p>'}</div>
   </div>`;
 };
+function certBook(id){const b=DB.books.find(x=>x.id===id);openCertify('r',b?`『${b.title}』 읽었어요. `:'');}
 
+const ART_IDEAS=[
+  {e:'🍂',t:'나뭇잎 그림',d:'주운 나뭇잎을 종이 밑에 대고 색연필로 살살 문질러요.'},
+  {e:'✏️',t:'친구 물건 그리기',d:'필통이나 신발을 자세히 보고 연필로 그려요.'},
+  {e:'💬',t:'네 컷 만화',d:'종이를 네 칸으로 접어 오늘 있었던 일을 만화로 그려요.'},
+  {e:'🦢',t:'종이접기',d:'색종이로 접고 싶은 것을 접고 이름을 지어 줘요.'},
+  {e:'🥁',t:'몸으로 만드는 리듬',d:'손뼉과 발 구르기로 짧은 리듬을 만들어 친구와 주고받아요.'},
+  {e:'📝',t:'세 줄 시',d:'창밖 풍경이나 지금 마음을 세 줄로 써 봐요.'},
+];
+function certArt(i){openCertify('a',`${ART_IDEAS[i].t} 활동을 했어요. `);}
 VIEWS['student:zone_a']=()=>{
+  const list=ART_IDEAS.map((x,i)=>h`<div class="lrow"><div class="av">${x.e}</div>
+    <div style="flex:1"><div class="nm">${x.t}</div><div class="sb">${x.d}</div></div>
+    ${certDone('a')?'':`<button class="btn a sm" style="flex:none" onclick="certArt(${i})">했어요</button>`}</div>`).join('');
   return h`<div class="screen">
-    <button class="btn g sm" onclick="go('zone')">← 힘키우기</button>
+    <button class="btn g sm" onclick="go('zone')">← 활동 찾기</button>
     <h2 class="sec">🎨 감성의 힘 · 예술</h2>
-    <p class="muted" style="margin-top:-4px">그리고 만들고 표현한 뒤, '오늘의 힘 키우기'에서 예술로 인증해 봐요.</p>
-    <div class="callout">🌟 내가 만든 작품은 자랑터에 인증해 친구들과 나눠요!</div>
+    <p class="muted" style="margin-top:-4px">그리고 만들고 표현한 뒤 바로 인증해 봐요. 다른 활동도 좋아요.</p>
+    ${certBtn('a',"openCertify('a')")}
+    <h2 class="sec">🖍️ 이런 활동은 어때요?</h2>
+    <div class="card">${list}</div>
+    <div class="callout">🌟 인증한 작품은 자랑터에서 친구들과 나눌 수 있어요!</div>
   </div>`;
 };
 
@@ -748,7 +775,7 @@ VIEWS['student:zone_s']=()=>{
   if(defs[0]==='kind' && sp.place==='class') optList=optList.filter(o=>o.k!=='run' && o.k!=='ball');
   const opts=optList.map(o=>h`<div class="opt-card ${sp[defs[0]]===o.k?'on':''}" onclick="spPick('${defs[0]}','${o.k}')"><span class="e">${o.e}</span><span>${o.l}</span></div>`).join('');
   return h`<div class="screen">
-    <button class="btn g sm" onclick="${sp.step===0?"go('zone')":'spBack()'}">← ${sp.step===0?'힘키우기':'이전'}</button>
+    <button class="btn g sm" onclick="${sp.step===0?"go('zone')":'spBack()'}">← ${sp.step===0?'활동 찾기':'이전'}</button>
     <h2 class="sec">⚽ 몸의 힘 · 스포츠</h2>
     ${sp.step===0?fitnessCard()+'<h2 class="sec">🎲 오늘의 추천 놀이 찾기</h2><p class="muted" style="margin-top:-4px">세 가지만 고르면 딱 맞는 놀이를 추천해요.</p>':''}
     <div class="steps">${[0,1,2].map(i=>`<i class="${i<=sp.step?'on':''}"></i>`).join('')}</div>
@@ -778,6 +805,8 @@ async function submitFitness(){
   if(!(minutes>=1&&minutes<=600)){toast('운동 시간을 1~600분으로 입력해 주세요');return;}
   try{ const r=await api('/fitness',{method:'POST',auth:true,body:{kind,minutes}}); state.fitnessMin=r.fitnessMin; state.fitnessCount=r.fitnessCount; }
   catch(e){ toast(e.message||'저장 실패'); return; }
+  /* 오늘 몸의 힘을 아직 인증하지 않았다면 이어서 인증하기 */
+  if(!certDone('s')){ render(); openCertify('s',`${kind} ${minutes}분 했어요. `); toast('운동 기록 완료! 이어서 인증해요'); return; }
   celebrate('운동 기록 완료! 💪',`${kind} ${minutes}분 · 누적 ${state.fitnessMin}분`,'🏃'); setTimeout(render,2000);
 }
 function spPick(key,val){sp[key]=val;setTimeout(()=>{sp.step++;render()},180)}
@@ -794,9 +823,11 @@ function sportsResult(){
     </div>
     <div class="card"><div style="font-weight:800;margin-bottom:6px">🙌 이렇게 놀아요</div><p class="muted" style="margin:0">${r.how}</p></div>
     <div class="callout warn">⚠️ 꼭 지켜요! ${r.safe}</div>
-    <div class="callout">⚽ 신나게 놀았다면 '오늘의 힘 키우기'에서 스포츠로 인증해요!</div>
+    <div class="spacer"></div>
+    ${certBtn('s',"certPlay()")}
   </div>`;
 }
+function certPlay(){const r=DB.sportsData.results[sp.kind]||DB.sportsData.results.run;openCertify('s',`${r.name} 놀이를 했어요. `);}
 function spReset(){sp.step=0;sp.people=sp.place=sp.kind=null;render()}
 
 /* ======= 학생: 갤러리 ======= */
