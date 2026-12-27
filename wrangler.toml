@@ -2,6 +2,10 @@ name = "ras"
 main = "src/worker.js"
 compatibility_date = "2024-11-01"
 
+# PR 미리보기(wrangler preview)용 설정. 일부러 비워 둠:
+# 미리보기 주소는 누구나 열 수 있으므로 실제 학생 DB·사진·비밀값을 연결하지 않습니다.
+previews = { }
+
 # 정적 화면(public 폴더: index.html, mascot.svg 등)을 함께 서빙
 [assets]
 directory = "./public"
